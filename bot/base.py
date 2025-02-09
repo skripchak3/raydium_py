@@ -69,6 +69,7 @@ class RaydiumBot(
         self.price_precision = 18
         self.amount_precision = 2
 
+        self.empty_pool = args.empty_pool
         self.swap_fee = 0.25  # need to figure out
         self.tick = 0.25  # check price every X seconds
 

@@ -135,7 +135,12 @@ class ArgsParser:
             default=30.0,
             help="Delay in seconds before each check cycle (default: 30.0)",
         )
-
+        parser.add_argument(
+            "--empty-pool",
+            type=float,
+            default=300.0,
+            help="Empty pool threshold (default: 300 SOL)",
+        )
         parser.add_argument(
             "--pair",
             type=str,
