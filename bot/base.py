@@ -48,7 +48,7 @@ class RaydiumBot(
             args.api_key = getenv("RPC_API_KEY")
             self.info(f"Started with args {args}")
 
-        self.sender = Keypair.from_base58_string(private_key or args.private_key)
+        self.sender = Keypair.from_base58_string(args.private_key)
         self.me = self.sender.pubkey()
         self.http_endpoint = args.http_url.format(api_key=args.api_key)
         self.ws_endpoint = args.ws_url.format(api_key=args.api_key)

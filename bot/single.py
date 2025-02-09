@@ -26,9 +26,8 @@ async def main():
 
     await bot.watch_single(
         pool_keys=pool_keys,
-        buy_amount_in_sol=0.01,
-        # sell_amount_in_percent=100,
-        sell_amount_in_percent=profit,
+        buy_amount_in_sol=0.02,
+        sell_amount_in_percent=100,
         min_amount_in_sol=1450,
         take_profit=profit,
         stop_loss=-30.0,

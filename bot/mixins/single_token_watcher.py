@@ -4,7 +4,8 @@ from mixins.buyer import BuyParams
 from mixins.seller import SellParams
 from ops import Op
 from raydium_py.utils.pool_utils import AmmV4PoolKeys
-from raydium_py.utils.common_utils import get_token_balance
+
+from raydium_py.raydium.constants import EMPTY_POOL
 
 
 class SingleTokenWatcher:
@@ -37,10 +38,6 @@ class SingleTokenWatcher:
 
         pool_state = None
 
-        initial_token_balance = None
-        remaining = None
-        all_profit = 0
-
         self.info(
             f"""Token address:
                     https://solscan.io/token/{pool_keys.token_address}"""
@@ -59,6 +56,7 @@ class SingleTokenWatcher:
         self.info("")
         i = 1
         number_of_tries_to_sell = 0
+        max_number_of_tries_to_sell = 3
         while op != Op.EXIT:
             match op:
                 case Op.CHECK:
@@ -96,22 +94,15 @@ class SingleTokenWatcher:
                         )
                         op = Op.BUY
                     else:
-                        self.info('Skiping...')
+                        self.info("Skiping...")
                         op = Op.EXIT
 
                 case Op.BUY:
                     if await self.buy(pool_keys, buy_params):
                         self.info(">>> BOUGHT")
                         pool_state = self.get_pool_state(self.client, pool_keys)
-                        # await self.macd()
                         bought_price = pool_state.quote_price
-                        all_profit = 0
 
-                        sender_address = self.sender.pubkey()
-                        initial_token_balance = get_token_balance(self.client, sender_address, pool_keys.token_address)
-                        sell_params.initial_token_balance = initial_token_balance
-                        remaining = initial_token_balance
-                        
                         self.bought_beeper()
                         self.open_browser(pool_keys.pair_address)
                         self.info(
@@ -123,34 +114,24 @@ class SingleTokenWatcher:
 
                 case Op.SHOULD_SELL:
                     pool_state = self.get_pool_state(self.client, pool_keys)
-                    # await self.macd()
 
                     if not pool_state:
                         self.info(
                             f"{pool_keys.token_address}  [------- SOL]  {{-.------------------}}  (---.--%/{take_profit:.{self.profit_precision}f}%)"
                         )
-                        await asyncio.sleep(self.tick)
+                        await asyncio.sleep(self.tick / 2)
                     else:
                         current_price = pool_state.quote_price
-                        profit = ((current_price / bought_price) * 100 - 100) - all_profit
+                        profit = (current_price / bought_price) * 100 - 100
                         profit = round(profit, self.profit_precision)
-                        sell_amount_token = initial_token_balance * (take_profit / 100)
 
                         self.info(
                             f"#{i:03d} {pool_keys.token_address} [{pool_state.quote_reserve:7.2f} SOL]  {{{current_price:.{self.price_precision}f}}}  ({profit:.{self.profit_precision}f}%/{take_profit:.{self.profit_precision}f}%)"
                         )
-                        self.info(remaining)
-                        if remaining < sell_amount_token:
-                            op = Op.BUY
 
-                        if profit >= take_profit:
-                            # remaining -= sell_amount_token
-                            sell_params.percentage = take_profit
+                        if profit >= take_profit or profit <= stop_loss:
                             op = Op.SELL
-                        elif profit <= stop_loss:
-                            sell_params.percentage = 100
-                            op = Op.SELL
-                        elif pool_state.base_reserve <= 1:
+                        elif pool_state.base_reserve <= EMPTY_POOL:
                             op = Op.EXIT
                         else:
                             await asyncio.sleep(self.tick)
@@ -163,25 +144,18 @@ class SingleTokenWatcher:
                         number_of_tries_to_sell = 0
                         self.info("<<< SOLD")
                         pool_state = self.get_pool_state(self.client, pool_keys)
-                        # await self.macd()
                         sold_price = pool_state.quote_price
                         self.sold_beeper()
                         self.info(
                             f"Swapped {pool_keys.token_address} for ~{buy_amount_in_sol:.{self.amount_precision}f} SOL at price {sold_price:.{self.price_precision}f} SOL/X!"
                         )
-                        # bought_price = pool_state.quote_price
-                        all_profit += take_profit
-                        remaining -= initial_token_balance * (take_profit / 100)
 
-                        if (
-                            pool_state.base_reserve <= 1
-                            or sell_params.percentage == 100
-                        ):
+                        if pool_state.base_reserve <= EMPTY_POOL:
                             op = Op.EXIT
                         else:
-                            op = Op.SHOULD_SELL
+                            op = Op.BUY
 
-                    if number_of_tries_to_sell > 1:
+                    if number_of_tries_to_sell >= max_number_of_tries_to_sell:
                         self.info(
                             f"Failed to sell {number_of_tries_to_sell} times. Saved as memories."
                         )
