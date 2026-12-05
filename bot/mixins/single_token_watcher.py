@@ -17,7 +17,7 @@ class SingleTokenWatcher:
         stop_loss: float,
         buy_slippage: int = 50,
         sell_slippage: int = 99,
-        delay: float = 30.0,
+        timeout: float = 90.0,
         op: Op = Op.CHECK,
     ):
         buy_params = BuyParams(
@@ -61,10 +61,12 @@ class SingleTokenWatcher:
             try:
                 match op:
                     case Op.CHECK:
-                        if delay:
-                            self.info(f"Waiting {delay} seconds before checking.")
-
-                        await asyncio.sleep(delay)
+                        self.wait_till_check_all_with_timeout(
+                            self.async_client,
+                            pool_keys.token_address,
+                            pool_keys.lp_token_address,
+                            timeout=timeout,
+                        )
 
                         if await self.check_all(
                             self.async_client,
@@ -73,7 +75,6 @@ class SingleTokenWatcher:
                         ):
                             op = Op.SHOULD_BUY
                         else:
-                            self.info("Scam. Skipping.")
                             op = Op.EXIT
 
                     case Op.SHOULD_BUY:

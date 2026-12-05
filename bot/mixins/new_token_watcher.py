@@ -82,11 +82,10 @@ class NewTokenWatcher:
         stop_loss: float,
         buy_slippage: int = 50,
         sell_slippage: int = 99,
-        delay: float = 30.0,
+        timeout: float = 90.0,
         op: Op = Op.CHECK,
     ):
         tasks = set()
-        max_task_count = 3
 
         while True:
             try:
@@ -137,7 +136,10 @@ class NewTokenWatcher:
                                     )
                                     continue
 
-                                if len(tasks) >= max_task_count:
+                                self.found_beeper()
+                                self.open_browser(pair_address)
+
+                                if len(tasks) >= self.args.max_tokens:
                                     self.info("Queue is full. Skipping...")
                                     continue
 
@@ -151,7 +153,7 @@ class NewTokenWatcher:
                                         stop_loss=stop_loss,
                                         buy_slippage=buy_slippage,
                                         sell_slippage=sell_slippage,
-                                        delay=delay,
+                                        timeout=timeout,
                                         op=op,
                                     ),
                                     name=f"https://photon-sol.tinyastro.io/en/lp/{pair_address}",
@@ -166,6 +168,19 @@ class NewTokenWatcher:
                                 self.info("=" * 80)
 
             except KeyboardInterrupt:
+                self.info("KeyboardInterrupt. Cancelling all tasks...")
+                for task in tasks:
+                    task.cancel()
+
+                    try:
+                        await task
+                    except asyncio.CancelledError:
+                        pass
+
+                return
+
+            except asyncio.CancelledError:
+                self.info("CancelledError. Cancelling all tasks...")
                 for task in tasks:
                     task.cancel()
 

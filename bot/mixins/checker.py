@@ -1,3 +1,4 @@
+import asyncio
 from typing import Optional
 
 from solana.rpc.async_api import AsyncClient
@@ -46,3 +47,26 @@ class CheckerMixin:
             return None
 
         return mint_and_freeze_ok and lp_burned_ok
+
+    async def wait_till_check_all(
+        self, client: AsyncClient, token_address: Pubkey, lp_token_address: Pubkey
+    ):
+        while not await self.check_all(client, token_address, lp_token_address):
+            await asyncio.sleep(self.tick)
+
+    async def wait_until_check_all_with_timeout(
+        self,
+        client: AsyncClient,
+        token_address: Pubkey,
+        lp_token_address: Pubkey,
+        timeout: int,
+    ) -> Optional[bool]:
+        try:
+            await asyncio.wait_for(
+                self.wait_till_check_all(client, token_address, lp_token_address),
+                timeout,
+            )
+            return True
+        except asyncio.TimeoutError:
+            self.info(f"Check timeout {self.timeout} seconds")
+            return False

@@ -130,10 +130,16 @@ class ArgsParser:
         )
 
         parser.add_argument(
-            "--delay",
+            "--timeout",
             type=float,
-            default=30.0,
-            help="Delay in seconds before each check cycle (default: 30.0)",
+            default=90.0,
+            help="Timeout in seconds for Mint/Freeze/LPBurned  (default: 90.0)",
+        )
+        parser.add_argument(
+            "--max-tokens",
+            type=int,
+            default=1,
+            help="Number of tokens to buy (default: 1)",
         )
         parser.add_argument(
             "--empty-pool",

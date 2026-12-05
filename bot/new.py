@@ -16,7 +16,7 @@ async def main():
         min_amount_in_sol=1450,
         take_profit=profit,
         stop_loss=-30.0,
-        delay=1.0,
+        timeout=90.0,
         op=Op.CHECK,
     )
 
